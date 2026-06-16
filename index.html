@@ -1,0 +1,843 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+  <title>CIV 1–0 ECU · FIFA World Cup 2026</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com"/>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin/>
+  <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@300;400;500;600;700&family=Inter:wght@300;400;500;600&display=swap" rel="stylesheet"/>
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.0/css/all.min.css"/>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js"></script>
+
+  <style>
+    :root {
+      --civ: #FF6200;
+      --ecu: #FFD700;
+      --bg: #0A0C10;
+      --surface: #13161E;
+      --card: #1A1D26;
+      --border: #252834;
+      --text: #E8EAF0;
+      --muted: #6B7280;
+      --dim: #3A3D4A;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: var(--bg);
+      color: var(--text);
+      font-family: 'Inter', sans-serif;
+      min-height: 100vh;
+    }
+    h1,h2,h3,.stat-num,.score { font-family: 'Oswald', sans-serif; }
+
+    /* ── Hero ── */
+    .hero {
+      background: linear-gradient(160deg, #0D1018 0%, #111420 50%, #0A0C10 100%);
+      border-bottom: 1px solid var(--border);
+      position: relative;
+      overflow: hidden;
+    }
+    .hero::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      background:
+        radial-gradient(ellipse 60% 80% at 20% 50%, rgba(255,98,0,0.08) 0%, transparent 70%),
+        radial-gradient(ellipse 60% 80% at 80% 50%, rgba(255,215,0,0.06) 0%, transparent 70%);
+      pointer-events: none;
+    }
+
+    /* ── Score ── */
+    .score { font-size: clamp(3.5rem, 10vw, 6rem); font-weight: 700; letter-spacing: -2px; line-height: 1; }
+    .team-name { font-family: 'Oswald', sans-serif; font-weight: 500; letter-spacing: 0.08em; text-transform: uppercase; }
+
+    /* ── Goal badge ── */
+    .goal-badge {
+      display: inline-flex; align-items: center; gap: 8px;
+      background: rgba(255,98,0,0.12);
+      border: 1px solid rgba(255,98,0,0.35);
+      border-radius: 999px;
+      padding: 6px 16px;
+      font-size: 0.78rem;
+      color: #FF8C3A;
+      font-weight: 500;
+    }
+    .goal-dot { width: 7px; height: 7px; border-radius: 50%; background: var(--civ); flex-shrink: 0; }
+
+    /* ── Timeline ── */
+    .timeline-wrap {
+      position: relative;
+      height: 48px;
+      display: flex;
+      align-items: center;
+    }
+    .timeline-track {
+      width: 100%;
+      height: 3px;
+      background: var(--dim);
+      border-radius: 99px;
+      position: relative;
+    }
+    .timeline-fill {
+      height: 100%;
+      background: linear-gradient(90deg, rgba(255,98,0,0.4), rgba(255,98,0,0.8));
+      border-radius: 99px;
+      width: 100%;
+    }
+    .goal-marker {
+      position: absolute;
+      right: 0;
+      top: 50%;
+      transform: translate(50%, -50%);
+      width: 18px; height: 18px;
+      background: var(--civ);
+      border-radius: 50%;
+      border: 2px solid var(--bg);
+      animation: pulse-goal 1.6s ease-in-out infinite;
+    }
+    @keyframes pulse-goal {
+      0%,100% { box-shadow: 0 0 0 0 rgba(255,98,0,0.7); }
+      50%      { box-shadow: 0 0 0 10px rgba(255,98,0,0); }
+    }
+    .goal-tooltip {
+      position: absolute;
+      right: -4px;
+      bottom: calc(100% + 10px);
+      background: var(--civ);
+      color: #fff;
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.75rem;
+      font-weight: 600;
+      padding: 3px 10px;
+      border-radius: 6px;
+      white-space: nowrap;
+      letter-spacing: 0.04em;
+    }
+    .goal-tooltip::after {
+      content: '';
+      position: absolute;
+      top: 100%; left: 50%;
+      transform: translateX(-50%);
+      border: 5px solid transparent;
+      border-top-color: var(--civ);
+    }
+
+    /* ── Tabs ── */
+    .tab-btn {
+      font-family: 'Oswald', sans-serif;
+      font-weight: 500;
+      font-size: 0.85rem;
+      letter-spacing: 0.07em;
+      text-transform: uppercase;
+      padding: 8px 20px;
+      border-radius: 6px;
+      color: var(--muted);
+      border: 1px solid transparent;
+      cursor: pointer;
+      transition: all 0.18s;
+      background: transparent;
+    }
+    .tab-btn:hover { color: var(--text); border-color: var(--border); }
+    .tab-btn.active {
+      color: var(--text);
+      background: var(--card);
+      border-color: var(--border);
+    }
+    .tab-panel { display: none; }
+    .tab-panel.active { display: block; }
+
+    /* ── Stat bar ── */
+    .stat-row { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; }
+    .stat-bar-wrap { height: 5px; background: var(--dim); border-radius: 99px; overflow: hidden; }
+    .stat-bar-civ { height: 100%; border-radius: 99px; background: var(--civ); transition: width 0.8s cubic-bezier(.4,0,.2,1); }
+    .stat-bar-ecu { height: 100%; border-radius: 99px; background: var(--ecu); transition: width 0.8s cubic-bezier(.4,0,.2,1); }
+    .stat-label { font-size: 0.72rem; color: var(--muted); text-transform: uppercase; letter-spacing: 0.06em; font-weight: 500; text-align: center; }
+    .stat-num { font-size: 1rem; font-weight: 600; letter-spacing: -0.5px; }
+
+    /* ── Cards ── */
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      overflow: hidden;
+    }
+    .card-header {
+      padding: 14px 18px;
+      border-bottom: 1px solid var(--border);
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.8rem;
+      font-weight: 500;
+      letter-spacing: 0.1em;
+      text-transform: uppercase;
+      color: var(--muted);
+    }
+
+    /* ── Player card ── */
+    .player-rating {
+      font-family: 'Oswald', sans-serif;
+      font-size: 1.5rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+    .rating-bar { height: 3px; border-radius: 99px; background: var(--dim); margin-top: 6px; }
+    .rating-fill { height: 100%; border-radius: 99px; }
+
+    /* ── Insight ── */
+    .insight-item {
+      display: flex; gap: 12px; align-items: flex-start;
+      padding: 12px 0;
+      border-bottom: 1px solid var(--border);
+    }
+    .insight-item:last-child { border-bottom: none; }
+    .insight-num {
+      font-family: 'Oswald', sans-serif;
+      font-size: 0.7rem;
+      font-weight: 700;
+      color: var(--muted);
+      margin-top: 2px;
+      flex-shrink: 0;
+      width: 22px;
+    }
+
+    /* ── xG big number ── */
+    .xg-num {
+      font-family: 'Oswald', sans-serif;
+      font-size: 2.2rem;
+      font-weight: 700;
+      line-height: 1;
+    }
+
+    /* ── Chart containers ── */
+    .chart-container { position: relative; }
+
+    /* ── Possession ring ── */
+    .poss-ring-wrap { display: flex; align-items: center; justify-content: center; gap: 24px; }
+
+    /* ── Scrollbar ── */
+    ::-webkit-scrollbar { width: 6px; }
+    ::-webkit-scrollbar-track { background: var(--bg); }
+    ::-webkit-scrollbar-thumb { background: var(--dim); border-radius: 3px; }
+
+    /* ── Animations ── */
+    @keyframes fade-up {
+      from { opacity: 0; transform: translateY(16px); }
+      to   { opacity: 1; transform: translateY(0); }
+    }
+    .fade-up { animation: fade-up 0.5s ease both; }
+    .delay-1 { animation-delay: 0.1s; }
+    .delay-2 { animation-delay: 0.2s; }
+    .delay-3 { animation-delay: 0.3s; }
+
+    @media (prefers-reduced-motion: reduce) {
+      *, .fade-up { animation: none !important; transition: none !important; }
+    }
+  </style>
+</head>
+<body>
+
+<!-- ═══════════════════════════════════════════════════════
+     HERO / SCOREBOARD
+══════════════════════════════════════════════════════════ -->
+<div class="hero px-4 pt-8 pb-6">
+  <div class="max-w-4xl mx-auto">
+
+    <!-- Competition badge -->
+    <div class="flex items-center gap-3 mb-6 fade-up">
+      <div class="text-xs font-medium tracking-widest uppercase" style="color:var(--muted)">
+        <i class="fa-solid fa-trophy mr-2" style="color:#FFD700; font-size:0.8rem;"></i>Copa Mundial FIFA 2026 · Grupo E
+      </div>
+      <div class="h-px flex-1" style="background:var(--border)"></div>
+      <div class="text-xs" style="color:var(--muted)">14 Jun 2026</div>
+    </div>
+
+    <!-- Score row -->
+    <div class="flex items-center justify-between gap-4 mb-4 fade-up delay-1">
+
+      <!-- Home team -->
+      <div class="flex-1 text-left">
+        <div class="text-4xl mb-2">🇨🇮</div>
+        <div class="team-name text-xl" style="color:#FF8C3A">Costa de Marfil</div>
+        <div class="text-xs mt-1" style="color:var(--muted); letter-spacing:0.1em">CIV · Local</div>
+      </div>
+
+      <!-- Score -->
+      <div class="text-center flex-shrink-0">
+        <div class="flex items-center gap-3">
+          <span class="score" style="color:var(--civ)">1</span>
+          <span class="score" style="color:var(--dim)">–</span>
+          <span class="score" style="color:var(--ecu)">0</span>
+        </div>
+        <div class="text-xs mt-1 font-medium" style="color:var(--muted)">FINAL</div>
+      </div>
+
+      <!-- Away team -->
+      <div class="flex-1 text-right">
+        <div class="text-4xl mb-2">🇪🇨</div>
+        <div class="team-name text-xl" style="color:#FFE040">Ecuador</div>
+        <div class="text-xs mt-1" style="color:var(--muted); letter-spacing:0.1em">ECU · Visitante</div>
+      </div>
+
+    </div>
+
+    <!-- Goal badge -->
+    <div class="flex justify-center mb-6 fade-up delay-2">
+      <div class="goal-badge">
+        <div class="goal-dot"></div>
+        <i class="fa-solid fa-futbol" style="font-size:0.75rem"></i>
+        Amad Diallo 90' <span style="color:var(--muted); margin: 0 4px">·</span> Asist. Singo
+      </div>
+    </div>
+
+    <!-- Timeline -->
+    <div class="fade-up delay-3">
+      <div class="flex justify-between text-xs mb-2" style="color:var(--muted)">
+        <span>0'</span><span>45'</span><span>90'</span>
+      </div>
+      <div class="timeline-wrap">
+        <div class="timeline-track w-full">
+          <div class="timeline-fill"></div>
+          <div class="goal-marker">
+            <div class="goal-tooltip">⚽ 90'</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Venue -->
+    <div class="mt-4 text-xs text-center fade-up delay-3" style="color:var(--muted)">
+      <i class="fa-solid fa-location-dot mr-1"></i>Lincoln Financial Field, Filadelfia
+    </div>
+
+  </div>
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     MAIN CONTENT
+══════════════════════════════════════════════════════════ -->
+<div class="max-w-4xl mx-auto px-4 py-8">
+
+  <!-- Tabs -->
+  <div class="flex gap-2 mb-7 flex-wrap">
+    <button class="tab-btn active" data-tab="stats">Estadísticas</button>
+    <button class="tab-btn" data-tab="advanced">Avanzado</button>
+    <button class="tab-btn" data-tab="players">Jugadores</button>
+    <button class="tab-btn" data-tab="insights">Análisis</button>
+  </div>
+
+  <!-- ═══ TAB: STATS ═══ -->
+  <div class="tab-panel active" id="tab-stats">
+
+    <!-- xG + Possession row -->
+    <div class="grid grid-cols-2 gap-4 mb-4">
+
+      <!-- xG card -->
+      <div class="card">
+        <div class="card-header">Goles Esperados (xG)</div>
+        <div class="p-5">
+          <div class="flex justify-between items-end mb-4">
+            <div>
+              <div class="xg-num" style="color:var(--civ)">1.52</div>
+              <div class="text-xs mt-1" style="color:var(--muted)">CIV</div>
+            </div>
+            <div class="text-right">
+              <div class="xg-num" style="color:var(--ecu)">1.02</div>
+              <div class="text-xs mt-1" style="color:var(--muted)">ECU</div>
+            </div>
+          </div>
+          <div class="chart-container" style="height:100px">
+            <canvas id="xgChart"></canvas>
+          </div>
+          <div class="mt-3 text-xs" style="color:var(--muted); line-height:1.5">
+            CIV superó su xG con el gol de Diallo. Ecuador quedó <span style="color:#FF6B6B">0.02 por debajo</span> de sus esperados.
+          </div>
+        </div>
+      </div>
+
+      <!-- Possession card -->
+      <div class="card">
+        <div class="card-header">Posesión del balón</div>
+        <div class="p-5">
+          <div class="flex justify-center mb-3">
+            <div class="chart-container" style="width:130px; height:130px">
+              <canvas id="possChart"></canvas>
+            </div>
+          </div>
+          <div class="flex justify-between mt-2">
+            <div class="text-center">
+              <div class="font-bold text-lg" style="color:var(--civ); font-family:'Oswald',sans-serif">48%</div>
+              <div class="text-xs mt-1" style="color:var(--muted)">🇨🇮 CIV</div>
+            </div>
+            <div class="text-center">
+              <div class="font-bold text-lg" style="color:var(--ecu); font-family:'Oswald',sans-serif">52%</div>
+              <div class="text-xs mt-1" style="color:var(--muted)">🇪🇨 ECU</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Stat bars -->
+    <div class="card mb-4">
+      <div class="card-header">Comparativa de partido</div>
+      <div class="p-5 space-y-5" id="stat-bars">
+        <!-- JS will populate -->
+      </div>
+    </div>
+
+    <!-- Cards / Fouls quick row -->
+    <div class="grid grid-cols-3 gap-3">
+      <div class="card p-4 text-center">
+        <div class="xg-num mb-1" style="color:var(--civ)">10</div>
+        <div class="text-xs" style="color:var(--muted)">Faltas CIV</div>
+        <div class="mt-2 xg-num" style="color:var(--ecu)">13</div>
+        <div class="text-xs" style="color:var(--muted)">Faltas ECU</div>
+      </div>
+      <div class="card p-4 text-center">
+        <div style="color:#FFD700; font-size:1.4rem; margin-bottom:4px">
+          <i class="fa-solid fa-square"></i><i class="fa-solid fa-square"></i><i class="fa-solid fa-square"></i>
+        </div>
+        <div class="text-xs" style="color:var(--muted)">3 amarillas CIV</div>
+        <div style="color:#FFD700; font-size:1rem; margin-top:8px; margin-bottom:4px">
+          <i class="fa-solid fa-square"></i>
+        </div>
+        <div class="text-xs" style="color:var(--muted)">1 amarilla ECU</div>
+      </div>
+      <div class="card p-4 text-center">
+        <div class="xg-num mb-1" style="color:var(--civ)">1</div>
+        <div class="text-xs" style="color:var(--muted)">Paradas CIV</div>
+        <div class="mt-2 xg-num" style="color:var(--ecu)">3</div>
+        <div class="text-xs" style="color:var(--muted)">Paradas ECU</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═══ TAB: ADVANCED ═══ -->
+  <div class="tab-panel" id="tab-advanced">
+
+    <div class="grid grid-cols-1 gap-4 mb-4">
+      <!-- Radar chart -->
+      <div class="card">
+        <div class="card-header">Radar de rendimiento</div>
+        <div class="p-5">
+          <div class="chart-container mx-auto" style="max-width:400px; height:300px">
+            <canvas id="radarChart"></canvas>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Advanced stat bars -->
+    <div class="card mb-4">
+      <div class="card-header">Métricas avanzadas</div>
+      <div class="p-5 space-y-5" id="adv-bars">
+      </div>
+    </div>
+
+    <!-- Shot map placeholder -->
+    <div class="card">
+      <div class="card-header">Tiros al arco</div>
+      <div class="p-5">
+        <div class="chart-container" style="height:180px">
+          <canvas id="shotsChart"></canvas>
+        </div>
+        <div class="flex justify-between mt-4 text-xs" style="color:var(--muted)">
+          <div class="flex items-center gap-2"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--civ)"></span>Tiro CIV</div>
+          <div class="flex items-center gap-2"><span style="display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--ecu)"></span>Tiro ECU</div>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ═══ TAB: PLAYERS ═══ -->
+  <div class="tab-panel" id="tab-players">
+
+    <div class="grid grid-cols-1 gap-3" id="player-cards">
+      <!-- JS populates -->
+    </div>
+
+  </div>
+
+  <!-- ═══ TAB: INSIGHTS ═══ -->
+  <div class="tab-panel" id="tab-insights">
+
+    <div class="card">
+      <div class="card-header">Análisis del partido</div>
+      <div class="p-5" id="insights-list">
+        <!-- JS populates -->
+      </div>
+    </div>
+
+    <!-- Efficiency metric -->
+    <div class="card mt-4">
+      <div class="card-header">Eficiencia ofensiva</div>
+      <div class="p-5">
+        <div class="chart-container" style="height:160px">
+          <canvas id="effChart"></canvas>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+</div>
+
+<!-- ═══════════════════════════════════════════════════════
+     FOOTER
+══════════════════════════════════════════════════════════ -->
+<footer class="mt-8 py-6 border-t text-center text-xs" style="border-color:var(--border); color:var(--muted)">
+  Datos estadísticos basados en fuentes públicas · Copa Mundial FIFA 2026
+</footer>
+
+<!-- ─── Scripts ─── -->
+<script>
+const matchData = {
+  match: "Costa de Marfil 1 - 0 Ecuador",
+  competition: "Copa Mundial FIFA 2026 - Grupo E",
+  date: "14 de junio de 2026",
+  venue: "Lincoln Financial Field, Filadelfia",
+  goal: { scorer: "Amad Diallo", minute: "90'", assist: "Wilfried Singo" },
+  teams: {
+    home: { name: "Costa de Marfil", short: "CIV", color: "#FF6200", flag: "🇨🇮" },
+    away: { name: "Ecuador",          short: "ECU", color: "#FFD700", flag: "🇪🇨" }
+  },
+  stats: {
+    xG:             { home: 1.52, away: 1.02 },
+    possession:     { home: 48,   away: 52   },
+    shots:          { home: 15,   away: 12   },
+    shotsOnTarget:  { home: 4,    away: 1    },
+    bigChances:     { home: 2,    away: 1    },
+    corners:        { home: 3,    away: 5    },
+    passes:         { home: 397,  away: 419  },
+    passAccuracy:   { home: 84,   away: 85   },
+    fouls:          { home: 10,   away: 13   },
+    yellowCards:    { home: 3,    away: 1    },
+    duelsWon:       { home: 58,   away: 44   },
+    saves:          { home: 1,    away: 3    }
+  },
+  advanced: {
+    touchesOppBox:     { home: 37, away: 15 },
+    dribbles:          { home: 12, away: 3  },
+    progressivePasses: { home: 45, away: 38 }
+  },
+  keyPlayers: [
+    { name: "Amad Diallo",    team: "home", rating: 8.1, highlight: "Gol decisivo 90'" },
+    { name: "Yan Diomande",   team: "home", rating: 8.2, highlight: "MVP - Dominio en duelos" },
+    { name: "Wilfried Singo", team: "home", rating: 7.9, highlight: "Asistencia del gol" },
+    { name: "Piero Hincapié", team: "away", rating: 7.2, highlight: "Sólido defensivo" }
+  ],
+  insights: [
+    "Ecuador dominó la posesión y generó más peligro, pero falló en definición (varios postes).",
+    "Costa de Marfil fue extremadamente eficiente: convirtió su primera gran ocasión clara en el minuto 90.",
+    "Amad Diallo se convirtió en el goleador más joven de Costa de Marfil en un Mundial.",
+    "Yan Diomande (19 años) fue la figura del partido con un despliegue impresionante.",
+    "Ecuador deja una buena imagen de juego pero suma 0 puntos en un grupo muy duro."
+  ]
+};
+
+const CIV = matchData.teams.home.color;
+const ECU = matchData.teams.away.color;
+const MUTED = '#3A3D4A';
+const TEXT = '#E8EAF0';
+
+Chart.defaults.color = '#6B7280';
+Chart.defaults.font.family = "'Inter', sans-serif";
+
+// ── xG Bar chart ──────────────────────────────────
+new Chart(document.getElementById('xgChart'), {
+  type: 'bar',
+  data: {
+    labels: ['CIV', 'ECU'],
+    datasets: [{
+      data: [matchData.stats.xG.home, matchData.stats.xG.away],
+      backgroundColor: [CIV, ECU],
+      borderRadius: 6,
+      barThickness: 32,
+    }]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: { display: false }, tooltip: {
+      callbacks: { label: ctx => ` xG: ${ctx.parsed.y}` }
+    }},
+    scales: {
+      x: { grid: { display: false }, ticks: { color: TEXT } },
+      y: { display: false, max: 2 }
+    }
+  }
+});
+
+// ── Possession Doughnut ────────────────────────────
+new Chart(document.getElementById('possChart'), {
+  type: 'doughnut',
+  data: {
+    labels: ['CIV', 'ECU'],
+    datasets: [{
+      data: [matchData.stats.possession.home, matchData.stats.possession.away],
+      backgroundColor: [CIV, ECU],
+      borderWidth: 0,
+      hoverOffset: 4
+    }]
+  },
+  options: {
+    cutout: '72%',
+    responsive: true, maintainAspectRatio: true,
+    plugins: { legend: { display: false }, tooltip: {
+      callbacks: { label: ctx => ` ${ctx.label}: ${ctx.parsed}%` }
+    }}
+  }
+});
+
+// ── Stat bars (main) ──────────────────────────────
+const statDefs = [
+  { key: 'shots',         label: 'Tiros',             max: 20 },
+  { key: 'shotsOnTarget', label: 'Al arco',           max: 10 },
+  { key: 'bigChances',    label: 'Grandes ocasiones', max: 5  },
+  { key: 'corners',       label: 'Córners',           max: 10 },
+  { key: 'passes',        label: 'Pases',             max: 500 },
+  { key: 'passAccuracy',  label: 'Precisión pases %', max: 100 },
+  { key: 'duelsWon',      label: 'Duelos ganados',    max: 80  },
+];
+
+const barsEl = document.getElementById('stat-bars');
+statDefs.forEach(s => {
+  const h = matchData.stats[s.key].home;
+  const a = matchData.stats[s.key].away;
+  const maxV = s.max;
+  barsEl.innerHTML += `
+    <div>
+      <div class="stat-row mb-2">
+        <div class="text-right">
+          <span class="stat-num" style="color:${CIV}">${h}</span>
+        </div>
+        <div class="stat-label">${s.label}</div>
+        <div>
+          <span class="stat-num" style="color:${ECU}">${a}</span>
+        </div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-bar-wrap" style="flex-direction:row-reverse; display:flex">
+          <div class="stat-bar-civ" style="width:${(h/maxV*100).toFixed(1)}%; margin-left:auto"></div>
+        </div>
+        <div></div>
+        <div class="stat-bar-wrap">
+          <div class="stat-bar-ecu" style="width:${(a/maxV*100).toFixed(1)}%"></div>
+        </div>
+      </div>
+    </div>`;
+});
+
+// ── Radar chart ───────────────────────────────────
+const radarLabels = ['Tiros', 'Al arco', 'Posesión', 'Pases', 'Duelos\nganados', 'Toques\nárea'];
+const radarNorm = (v, min, max) => ((v - min) / (max - min) * 10).toFixed(1);
+new Chart(document.getElementById('radarChart'), {
+  type: 'radar',
+  data: {
+    labels: radarLabels,
+    datasets: [
+      {
+        label: 'CIV',
+        data: [
+          matchData.stats.shots.home,
+          matchData.stats.shotsOnTarget.home * 2.5,
+          matchData.stats.possession.home / 5,
+          matchData.stats.passes.home / 50,
+          matchData.stats.duelsWon.home / 6,
+          matchData.advanced.touchesOppBox.home / 4,
+        ],
+        borderColor: CIV,
+        backgroundColor: 'rgba(255,98,0,0.12)',
+        borderWidth: 2,
+        pointBackgroundColor: CIV,
+        pointRadius: 4,
+      },
+      {
+        label: 'ECU',
+        data: [
+          matchData.stats.shots.away,
+          matchData.stats.shotsOnTarget.away * 2.5,
+          matchData.stats.possession.away / 5,
+          matchData.stats.passes.away / 50,
+          matchData.stats.duelsWon.away / 6,
+          matchData.advanced.touchesOppBox.away / 4,
+        ],
+        borderColor: ECU,
+        backgroundColor: 'rgba(255,215,0,0.08)',
+        borderWidth: 2,
+        pointBackgroundColor: ECU,
+        pointRadius: 4,
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: {
+      labels: { color: TEXT, font: { family: "'Oswald', sans-serif", size: 13 } }
+    }},
+    scales: {
+      r: {
+        grid: { color: 'rgba(255,255,255,0.07)' },
+        angleLines: { color: 'rgba(255,255,255,0.07)' },
+        ticks: { display: false },
+        pointLabels: { color: '#9CA3AF', font: { size: 11 } }
+      }
+    }
+  }
+});
+
+// ── Advanced bars ─────────────────────────────────
+const advDefs = [
+  { key: 'touchesOppBox',     label: 'Toques en área rival', max: 50 },
+  { key: 'dribbles',          label: 'Regates exitosos',     max: 15 },
+  { key: 'progressivePasses', label: 'Pases progresivos',    max: 60 },
+];
+const advEl = document.getElementById('adv-bars');
+advDefs.forEach(s => {
+  const h = matchData.advanced[s.key].home;
+  const a = matchData.advanced[s.key].away;
+  advEl.innerHTML += `
+    <div>
+      <div class="stat-row mb-2">
+        <div class="text-right"><span class="stat-num" style="color:${CIV}">${h}</span></div>
+        <div class="stat-label">${s.label}</div>
+        <div><span class="stat-num" style="color:${ECU}">${a}</span></div>
+      </div>
+      <div class="stat-row">
+        <div class="stat-bar-wrap" style="flex-direction:row-reverse; display:flex">
+          <div class="stat-bar-civ" style="width:${(h/s.max*100).toFixed(1)}%; margin-left:auto"></div>
+        </div>
+        <div></div>
+        <div class="stat-bar-wrap">
+          <div class="stat-bar-ecu" style="width:${(a/s.max*100).toFixed(1)}%"></div>
+        </div>
+      </div>
+    </div>`;
+});
+
+// ── Shots bubble/bar chart ────────────────────────
+new Chart(document.getElementById('shotsChart'), {
+  type: 'bar',
+  data: {
+    labels: ['Total', 'Al arco', 'Grandes\nocasiones'],
+    datasets: [
+      {
+        label: 'CIV',
+        data: [matchData.stats.shots.home, matchData.stats.shotsOnTarget.home, matchData.stats.bigChances.home],
+        backgroundColor: CIV + 'CC',
+        borderRadius: 5,
+        borderSkipped: false,
+      },
+      {
+        label: 'ECU',
+        data: [matchData.stats.shots.away, matchData.stats.shotsOnTarget.away, matchData.stats.bigChances.away],
+        backgroundColor: ECU + 'CC',
+        borderRadius: 5,
+        borderSkipped: false,
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    plugins: { legend: {
+      labels: { color: TEXT, font: { family: "'Oswald',sans-serif", size: 13 } }
+    }},
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#9CA3AF' } },
+      y: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#9CA3AF' } }
+    }
+  }
+});
+
+// ── Player cards ──────────────────────────────────
+const pcEl = document.getElementById('player-cards');
+const icons = { home: '🇨🇮', away: '🇪🇨' };
+const teamColors = { home: CIV, away: ECU };
+const teamNames  = { home: 'Costa de Marfil', away: 'Ecuador' };
+matchData.keyPlayers.forEach((p, i) => {
+  const col = teamColors[p.team];
+  const pct = ((p.rating - 6) / 4 * 100).toFixed(0);
+  const starsFull = Math.floor(p.rating / 2);
+  pcEl.innerHTML += `
+    <div class="card p-5 fade-up" style="animation-delay:${i*0.08}s; border-left: 3px solid ${col}">
+      <div class="flex items-start justify-between gap-4">
+        <div>
+          <div class="text-lg font-semibold" style="font-family:'Oswald',sans-serif; letter-spacing:0.03em">${p.name}</div>
+          <div class="text-xs mt-1" style="color:var(--muted)">${icons[p.team]} ${teamNames[p.team]}</div>
+          <div class="mt-3 text-sm flex items-center gap-2">
+            <i class="fa-solid fa-bolt" style="color:${col}; font-size:0.75rem"></i>
+            <span style="color:#C0C4D0">${p.highlight}</span>
+          </div>
+        </div>
+        <div class="text-right flex-shrink-0">
+          <div class="player-rating" style="color:${col}">${p.rating.toFixed(1)}</div>
+          <div class="text-xs mt-1" style="color:var(--muted)">Rating</div>
+          <div class="rating-bar w-20 mt-2">
+            <div class="rating-fill" style="width:${pct}%; background:${col}"></div>
+          </div>
+        </div>
+      </div>
+    </div>`;
+});
+
+// ── Insights ──────────────────────────────────────
+const inEl = document.getElementById('insights-list');
+const insightIcons = ['fa-chart-line','fa-bolt','fa-star','fa-fire','fa-circle-info'];
+matchData.insights.forEach((ins, i) => {
+  inEl.innerHTML += `
+    <div class="insight-item fade-up" style="animation-delay:${i*0.07}s">
+      <div class="insight-num" style="color:${i < 3 ? CIV : ECU}">
+        <i class="fa-solid ${insightIcons[i]}" style="font-size:0.85rem"></i>
+      </div>
+      <div class="text-sm leading-relaxed" style="color:#C0C4D0">${ins}</div>
+    </div>`;
+});
+
+// ── Efficiency chart ──────────────────────────────
+new Chart(document.getElementById('effChart'), {
+  type: 'bar',
+  data: {
+    labels: ['xG', 'Tiros totales', 'Al arco', 'Big chances', 'Goles'],
+    datasets: [
+      {
+        label: 'CIV',
+        data: [matchData.stats.xG.home, matchData.stats.shots.home, matchData.stats.shotsOnTarget.home, matchData.stats.bigChances.home, 1],
+        backgroundColor: CIV + 'BB',
+        borderRadius: 4,
+      },
+      {
+        label: 'ECU',
+        data: [matchData.stats.xG.away, matchData.stats.shots.away, matchData.stats.shotsOnTarget.away, matchData.stats.bigChances.away, 0],
+        backgroundColor: ECU + 'BB',
+        borderRadius: 4,
+      }
+    ]
+  },
+  options: {
+    responsive: true, maintainAspectRatio: false,
+    indexAxis: 'y',
+    plugins: { legend: {
+      labels: { color: TEXT, font: { family: "'Oswald',sans-serif", size: 12 } }
+    }},
+    scales: {
+      x: { grid: { color: 'rgba(255,255,255,0.04)' }, ticks: { color: '#9CA3AF' } },
+      y: { grid: { display: false }, ticks: { color: '#9CA3AF' } }
+    }
+  }
+});
+
+// ── Tab switching ─────────────────────────────────
+document.querySelectorAll('.tab-btn').forEach(btn => {
+  btn.addEventListener('click', () => {
+    document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+    document.querySelectorAll('.tab-panel').forEach(p => p.classList.remove('active'));
+    btn.classList.add('active');
+    document.getElementById('tab-' + btn.dataset.tab).classList.add('active');
+  });
+});
+</script>
+</body>
+</html>
